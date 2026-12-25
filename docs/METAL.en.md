@@ -91,6 +91,8 @@ Metal.framework has a set of base classes for GPU drivers (`_MTLDevice`, `_MTLCo
 
 The host test `tests/metal/driver_contract.py` checks the built driver one by one against the system's protocols: each required method is either implemented or registered as refused; an optional one may also be left unanswered on purpose, but then has to be listed in the test's `UNANSWERED`. None may be missing, and the argument types have to agree.
 
+Methods listed in `REQUIRED_IMPLEMENTED` must be implemented rather than refused: `libMTLHud` calls `encodeWaitForEvent:value:timeout:` whenever it draws the HUD, and a refusal fails the command buffer drawing the overlay; the optional SPI is listed there because this device's system HUD uses it.
+
 ### The compiler lives in the system's compiler service
 
 When an application creates a pipeline, Metal.framework first looks in the system's shader cache. Only when the shader is not there does the system's compiler service load this project's compiler plug-in. As a result:
@@ -180,7 +182,7 @@ Each route has its strengths. An own command stream uses less CPU when recording
 
 ## Verification
 
-- **Conformance**: 212 cases run on the tablet and cover resources, blending, multisampling, tessellation, indirect commands, argument buffers, events and recovery from faults. Their results are compared with references computed independently from the specification, in `tests/metal/conformance/`;
+- **Conformance**: 213 cases run on the tablet and cover resources, blending, multisampling, tessellation, indirect commands, argument buffers, events and recovery from faults; `event.wait-with-timeout` checks the optional `MTLCommandBufferSPI` timeout wait the Metal HUD uses, reported as refused on devices without it. Their results are compared with references computed independently from the specification, in `tests/metal/conformance/`;
 - **Shaders**: of the 27,578 vertex, fragment and compute functions in the 186 shader libraries on the system volume of macOS 27.3, 24,749 compile (89.7%); without those that use instructions of newer Apple GPUs or ray tracing it is 98.2%. Every function that is refused says why;
 - **The system's compute libraries**: about 480 operations of MPSGraph, Metal Performance Shaders, Core Image, Vision and Core ML, each compared with a reference on the CPU and with the previous version;
 - **Host tests**: conflicts, the return of memory, the command streams the back end records and the kernel's scheduling each have tests that need no tablet; `tools/pr-check` runs them when a file they cover changes;

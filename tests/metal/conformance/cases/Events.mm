@@ -2,6 +2,10 @@
 #import "../Gpu.h"
 #import "../SharedEventPort.h"
 
+@interface NSObject (DriverTimeoutWait)
+- (void)encodeWaitForEvent:(id<MTLEvent>)event value:(uint64_t)value timeout:(uint32_t)timeout;
+@end
+
 CASE("event.between-queues") {
     // Two queues take turns through one event; each waits for a value nobody has signalled when it is committed.
     id<MTLEvent> event = [device newEvent];
@@ -26,6 +30,27 @@ CASE("event.between-queues") {
     uint32_t want = 0;
     for (uint32_t turn = 0; turn < turns; turn++) want = want * 3 + turn + 1;
     expect(*contents<uint32_t>(word) == want, @"the turns gave %u, not %u", *contents<uint32_t>(word), want);
+}
+
+CASE("event.wait-with-timeout") {
+    // libMTLHud waits with a timeout on every presented frame; the wait must pause until the event reaches the value.
+    id<MTLCommandBuffer> commands = [queue commandBuffer];
+    require(commands, @"no command buffer");
+    if (![(id)commands respondsToSelector:@selector(encodeWaitForEvent:value:timeout:)])
+        refused(@"the command buffer does not implement encodeWaitForEvent:value:timeout:");
+    id<MTLSharedEvent> event = [device newSharedEvent];
+    require(event, @"no event");
+    id<MTLBuffer> word = buffer(4);
+    [(id)commands encodeWaitForEvent:event value:1 timeout:UINT32_MAX];
+    multiplyAdd(commands, word, 1, 7);
+    [commands commit];
+    usleep(20000);
+    expect(*contents<uint32_t>(word) == 0 && commands.status != MTLCommandBufferStatusCompleted,
+           @"the timeout wait did not pause: word %u, status %lu", *contents<uint32_t>(word), (unsigned long)commands.status);
+    event.signaledValue = 1;
+    [commands waitUntilCompleted];
+    expect(commands.status == MTLCommandBufferStatusCompleted, @"%@", commands.error);
+    expect(*contents<uint32_t>(word) == 7, @"the work after the wait gave %u, not 7", *contents<uint32_t>(word));
 }
 
 CASE("event.shared-with-the-cpu") {

@@ -96,6 +96,9 @@ UNANSWERED = {
     'AdrenoIndirectCommands': 'gpuAddress resourceIndex',
 }
 PARENTS = {'AdrenoBuffer': 'AdrenoResource', 'AdrenoTexture': 'AdrenoResource'}
+# Methods the driver must implement rather than refuse: libMTLHud calls this on every presented frame, and a refusal fails
+# the command buffer that draws the HUD overlay.
+REQUIRED_IMPLEMENTED = {'AdrenoCommandBuffer': 'encodeWaitForEvent:value:timeout:'}
 
 
 class Contract:
@@ -172,10 +175,16 @@ def coverage(contract, driver, listing):
             problems.append(f'{owner}: the system has no protocol {protocol}')
         unanswered = set(UNANSWERED.get(owner, '').split())
         problems += [f'{owner}: {selector} need not be in UNANSWERED' for selector in sorted(unanswered - optional.keys() | unanswered & own.keys())]
+        forced = set(REQUIRED_IMPLEMENTED.get(owner, '').split())
         counts = Counter()
         for selector in sorted({**required, **optional}):
             if selector in own:
                 kind = 'refused' if own[selector] else 'implemented'
+                if own[selector] and selector in forced:
+                    problems.append(f'{owner}: {selector} is refused but must be implemented')
+            elif selector in forced:
+                kind = 'missing'
+                problems.append(f'{owner}: {selector} must be implemented')
             elif selector in inherited and not contract.raises(inherited[selector][1]):
                 kind = 'inherited'
             elif selector in unanswered:

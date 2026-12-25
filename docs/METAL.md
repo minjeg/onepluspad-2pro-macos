@@ -91,6 +91,8 @@ Metal.framework 给各家 GPU 驱动准备了一组基类（`_MTLDevice`、`_MTL
 
 主机测试 `tests/metal/driver_contract.py` 拿编好的驱动对照系统的协议逐个核对：每个必需的方法要么实现，要么登记为“拒绝”；可选的方法还可以有意不回答，但要登记在测试的 `UNANSWERED` 里。不允许漏掉，参数类型也要一致。
 
+登记在 `REQUIRED_IMPLEMENTED` 里的方法必须实现而不能拒绝：`libMTLHud` 每次绘制 HUD 都会调用 `encodeWaitForEvent:value:timeout:`，拒绝会使绘制 overlay 的 command buffer 失败；这个可选 SPI 登记在那里是因为本设备的系统 HUD 会调用它。
+
 ### 编译器住在系统的编译服务里
 
 应用创建管线时，Metal.framework 先查系统的着色器缓存。没有命中，才由系统的编译服务进程加载本项目的编译器插件。由此得到：
@@ -180,7 +182,7 @@ Snapintosh 的 [SnapMetal](https://github.com/Snapintosh/SnapMetal) 介于后两
 
 ## 验证
 
-- **一致性测试**：212 个用例在平板上运行，覆盖资源、混合、多重采样、曲面细分、间接命令、参数缓冲、事件和故障恢复，结果与按规范独立算出的参考值比较，`tests/metal/conformance/`；
+- **一致性测试**：213 个用例在平板上运行，覆盖资源、混合、多重采样、曲面细分、间接命令、参数缓冲、事件和故障恢复；`event.wait-with-timeout` 验证 Metal HUD 使用的可选 `MTLCommandBufferSPI` 超时等待，不支持它的驱动报告 refused。结果与按规范独立算出的参考值比较，`tests/metal/conformance/`；
 - **着色器**：macOS 27.3 系统卷里 186 个着色器库共 27,578 个顶点、片元和计算函数，编过 24,749 个（89.7%）；除去只为更新的 Apple GPU 写的指令和光线追踪，是 98.2%。拒绝的函数都写明原因；
 - **系统计算库**：MPSGraph、Metal Performance Shaders、Core Image、Vision 和 Core ML 的约 480 项运算，与 CPU 参考和上一版逐项比较；
 - **主机测试**：读写冲突、内存归还、后端录制的命令流和内核的调度各有不需要平板的测试，改动相关文件时由 `tools/pr-check` 运行；

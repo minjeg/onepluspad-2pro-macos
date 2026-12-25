@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: BSD-2-Clause-Patent
-// Metal conformance: whether a device does what Metal documents, seen through the public API only.
+// Metal conformance: whether a device does what Metal documents, seen through the public API and the optional
+// MTLCommandBufferSPI timeout wait the Metal HUD uses (reported as refused when the command buffer lacks it).
 //
 //   erhai-metal-conformance [--driver BUNDLE] [--list | NAME...]
 //

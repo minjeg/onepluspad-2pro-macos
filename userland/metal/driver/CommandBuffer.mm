@@ -222,7 +222,10 @@ NSError *commandBufferError(MTLCommandBufferError code, NSString *text) {
 }
 REFUSED_OBJECT(debugCommandEncoder)
 REFUSED(encodeConditionalAbortEvent:(id<MTLEvent>)event)
-REFUSED(encodeWaitForEvent:(id<MTLEvent>)event value:(uint64_t)value timeout:(uint32_t)timeout)
+- (void)encodeWaitForEvent:(id<MTLEvent>)event value:(uint64_t)value timeout:(uint32_t)timeout {
+    // libMTLHud waits here for a frame event value; timeout expiry is not modelled (Metal.framework 27.3.1).
+    [self encodeWaitForEvent:event value:value];
+}
 
 - (void)updateFence:(AdrenoFence *)fence after:(Units)units {
     const auto known = std::ranges::find(_updatedFences, fence, &std::pair<AdrenoFence *, Units>::first);
